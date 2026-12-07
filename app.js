@@ -10,9 +10,9 @@
 // Script Properties e repassa as chamadas pra API da Pluggy. Veja
 // PLUGGY_PROXY_URL em firebase-init.js e a seção "CONEXÕES BANCÁRIAS" abaixo.
 
-import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207d";
-import { esc } from "./shared.js?v=20261207d";
-import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207d";
+import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207e";
+import { esc } from "./shared.js?v=20261207e";
+import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207e";
 import {
   collection, addDoc, updateDoc, deleteDoc, setDoc, doc, increment,
   onSnapshot, query, orderBy, where, getDocs, serverTimestamp, writeBatch
@@ -2901,6 +2901,7 @@ function abrirModalEdicaoLancamento(id) {
   document.getElementById("edit-lanc-categoria").value = lanc.categoria;
   document.getElementById("excluir-lanc-area").classList.add("hidden");
   document.getElementById("btn-excluir-lanc").textContent = "Excluir";
+  document.getElementById("btn-salvar-edicao-lanc").classList.remove("hidden");
   document.getElementById("modal-editar").classList.add("active");
 }
 function fecharModalEdicaoLancamento() {
@@ -2994,6 +2995,10 @@ document.getElementById("btn-excluir-lanc").addEventListener("click", async () =
     document.getElementById("excluir-lanc-uso").textContent =
       `"${atual.nome}" está em uso em ${resumoUsos}. Escolha para qual lançamento passar tudo antes de excluir.`;
     area.classList.remove("hidden");
+    // Modo excluir: "Salvar" some pra não ter dois botões de confirmar (em
+    // 2026-12-07 ele escolheu o destino e clicou Salvar, que só grava
+    // nome/tipo/categoria e respondeu "os dados já eram esses").
+    document.getElementById("btn-salvar-edicao-lanc").classList.add("hidden");
     document.getElementById("btn-excluir-lanc").textContent = "Mover e excluir";
     return;
   }
