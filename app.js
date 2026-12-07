@@ -10,9 +10,9 @@
 // Script Properties e repassa as chamadas pra API da Pluggy. Veja
 // PLUGGY_PROXY_URL em firebase-init.js e a seção "CONEXÕES BANCÁRIAS" abaixo.
 
-import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207";
-import { esc } from "./shared.js?v=20261207";
-import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207";
+import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207b";
+import { esc } from "./shared.js?v=20261207b";
+import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207b";
 import {
   collection, addDoc, updateDoc, deleteDoc, setDoc, doc, increment,
   onSnapshot, query, orderBy, where, getDocs, serverTimestamp, writeBatch
@@ -2725,13 +2725,25 @@ function renderTransacoesDash(lista) {
   const body = document.getElementById("dash-transacoes-body");
   body.innerHTML = pagina.length
     ? pagina.map((m) => (
-        `<tr><td>${dataBR(m.data)}${m.horaTransacaoReal ? `<span class="sublabel">${esc(m.horaTransacaoReal)}</span>` : ""}</td><td>${esc(m.tituloLista)}</td>` +
+        `<tr class="linha-clicavel" data-abrir-mov-dash="${m.id}"><td>${dataBR(m.data)}${m.horaTransacaoReal ? `<span class="sublabel">${esc(m.horaTransacaoReal)}</span>` : ""}</td>` +
+        `<td>${esc(m.tituloLista)}${m.origem === "Open Finance" && m.revisado !== true ? ' <span class="stamp revisar">A REVISAR</span>' : ""}${m.categorizadoPor === "jev" ? '<span class="sublabel">pelo Jev</span>' : ""}</td>` +
         `<td>${esc(m.instituicao || "—")}</td>` +
         `<td><span class="badge-tipo ${m.tipo}">${rotuloTipo(m.tipo)}</span></td>` +
         `<td>${esc(m.categoria)}</td><td class="num">${moeda(m.valor)}</td>` +
-        `<td><span class="stamp ${m.pago ? "pago" : "pendente"}">${m.pago ? "PAGO" : "PENDENTE"}</span></td></tr>`
+        `<td><span class="stamp ${m.pago ? "pago" : "pendente"}" data-alternar-pagamento-dash="${m.id}" data-novo-pago="${!m.pago}">${m.pago ? "PAGO" : "PENDENTE"}</span></td></tr>`
       )).join("")
     : '<tr><td colspan="7" class="empty">Nenhuma transação com esse filtro.</td></tr>';
+  // Mesmo comportamento da tabela de Movimentações: clicar na linha abre o
+  // modal da movimentação (ver/editar/excluir); clicar no selo alterna pago.
+  body.querySelectorAll("[data-abrir-mov-dash]").forEach((tr) => {
+    tr.addEventListener("click", () => abrirModalMovimentacao(tr.dataset.abrirMovDash));
+  });
+  body.querySelectorAll("[data-alternar-pagamento-dash]").forEach((stamp) => {
+    stamp.addEventListener("click", (e) => {
+      e.stopPropagation();
+      alternarPagamento(stamp.dataset.alternarPagamentoDash, stamp.dataset.novoPago === "true");
+    });
+  });
 
   const paginacao = document.getElementById("dash-transacoes-paginacao");
   paginacao.innerHTML = lista.length ? (

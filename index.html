@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261207">
+<link rel="stylesheet" href="style.css?v=20261207b">
 <!-- Widget oficial da Pluggy Connect — abre a tela de login do banco dentro
      de um iframe controlado pela Pluggy; este app nunca vê a senha do banco.
      Carregado uma vez aqui; só é inicializado (window.PluggyConnect) quando
@@ -924,13 +924,13 @@
   precisam ser type="module" — não dá pra abrir este arquivo direto do disco
   (file://) para testar, veja o README sobre isso.
 -->
-<script type="module" src="firebase-init.js?v=20261207"></script>
+<script type="module" src="firebase-init.js?v=20261207b"></script>
 <!-- Todo arquivo local leva "?v=" com a MESMA string em todos os pontos de import
      (index.html, app.js, planilha.html e service-worker.js), e a string sobe a cada
      mudança relevante de JS ou CSS. Igual em todo lugar, o navegador trata cada
      módulo como uma instância só (Firebase inicializa uma vez). Padrão do segundo
      cérebro (crença 7); o bug de versão antiga servida já aconteceu aqui, 27/08/2026. -->
-<script type="module" src="app.js?v=20261207"></script>
+<script type="module" src="app.js?v=20261207b"></script>
 <script>
   // Registra o service worker — sem isso o navegador não considera o site
   // "instalável" (ícone de instalar some do menu, e o Android não mostra o
