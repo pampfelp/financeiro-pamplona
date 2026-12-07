@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20260904">
+<link rel="stylesheet" href="style.css?v=20261207">
 <!-- Widget oficial da Pluggy Connect — abre a tela de login do banco dentro
      de um iframe controlado pela Pluggy; este app nunca vê a senha do banco.
      Carregado uma vez aqui; só é inicializado (window.PluggyConnect) quando
@@ -203,6 +203,7 @@
           <select id="mov-filtro-revisado">
             <option value="">Todas</option>
             <option value="nao">Só a revisar</option>
+            <option value="jev">Categorizadas pelo Jev</option>
           </select>
         </div>
         <button class="btn" id="btn-mov-todos-meses">Ver todo o histórico</button>
@@ -720,24 +721,12 @@
   <div class="modal-box" style="max-width:480px;">
     <h2 id="modal-plano-titulo">Novo plano</h2>
     <input type="hidden" id="plano-id">
-    <div class="row" style="margin-top:14px;">
-      <div class="field" style="max-width:110px;">
-        <label>Ícone</label>
-        <select id="plano-icone">
-          <option value="🎯">🎯</option>
-          <option value="🏠">🏠</option>
-          <option value="🚗">🚗</option>
-          <option value="✈️">✈️</option>
-          <option value="🎓">🎓</option>
-          <option value="💍">💍</option>
-          <option value="📱">📱</option>
-          <option value="💻">💻</option>
-          <option value="🛋️">🛋️</option>
-          <option value="🎉">🎉</option>
-          <option value="🏖️">🏖️</option>
-          <option value="🚲">🚲</option>
-        </select>
-      </div>
+    <div class="field" style="margin-top:14px;">
+      <label>Ícone</label>
+      <input type="hidden" id="plano-icone" value="alvo">
+      <div class="icone-grade" id="plano-icone-grade"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
       <div class="field">
         <label>Nome do plano</label>
         <input type="text" id="plano-nome" placeholder="Ex: Viagem pra praia, Notebook novo...">
@@ -935,17 +924,13 @@
   precisam ser type="module" — não dá pra abrir este arquivo direto do disco
   (file://) para testar, veja o README sobre isso.
 -->
-<script type="module" src="firebase-init.js"></script>
-<!-- app.js leva "?v=" que sobe a cada mudança relevante de JS (padrão do
-     segundo cérebro) — sem isso, o navegador/service worker às vezes serve
-     a versão antiga do módulo mesmo depois de recarregar a página (já
-     aconteceu de verdade neste projeto, 27/08/2026). firebase-init.js NÃO
-     leva versão: é importado por URL exata tanto por este script quanto
-     por app.js e planilha.html, e versionar só aqui criaria duas
-     instâncias do módulo (Firebase inicializado duas vezes = erro) a
-     menos que todos os pontos de import fossem trocados juntos sempre —
-     como esse arquivo quase nunca muda, não vale o risco. -->
-<script type="module" src="app.js?v=20260905"></script>
+<script type="module" src="firebase-init.js?v=20261207"></script>
+<!-- Todo arquivo local leva "?v=" com a MESMA string em todos os pontos de import
+     (index.html, app.js, planilha.html e service-worker.js), e a string sobe a cada
+     mudança relevante de JS ou CSS. Igual em todo lugar, o navegador trata cada
+     módulo como uma instância só (Firebase inicializa uma vez). Padrão do segundo
+     cérebro (crença 7); o bug de versão antiga servida já aconteceu aqui, 27/08/2026. -->
+<script type="module" src="app.js?v=20261207"></script>
 <script>
   // Registra o service worker — sem isso o navegador não considera o site
   // "instalável" (ícone de instalar some do menu, e o Android não mostra o

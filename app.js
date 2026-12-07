@@ -10,8 +10,9 @@
 // Script Properties e repassa as chamadas pra API da Pluggy. Veja
 // PLUGGY_PROXY_URL em firebase-init.js e a seção "CONEXÕES BANCÁRIAS" abaixo.
 
-import { db, PLUGGY_PROXY_URL } from "./firebase-init.js";
-import { esc } from "./shared.js";
+import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207";
+import { esc } from "./shared.js?v=20261207";
+import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207";
 import {
   collection, addDoc, updateDoc, deleteDoc, setDoc, doc, increment,
   onSnapshot, query, orderBy, where, getDocs, serverTimestamp, writeBatch
@@ -28,6 +29,38 @@ const ICONS = {
   atualizar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`,
   lapis: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
 };
+
+// Ícones dos planos (crença 5: nunca emoji). O campo `icone` do plano guarda o
+// nome do ícone. Planos criados antes de 2026-10-12 guardam o emoji, e
+// ICONE_PLANO_LEGADO traduz cada um (escrito com \u para o código não conter emoji).
+const ICONES_PLANO = {
+  alvo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
+  casa: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+  carro: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
+  viagem: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+  estudo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>`,
+  casamento: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+  celular: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+  notebook: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+  moveis: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
+  festa: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>`,
+  praia: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`,
+  bicicleta: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/><circle cx="15" cy="5" r="1"/></svg>`,
+};
+const NOMES_ICONES_PLANO = { alvo: "Meta", casa: "Casa", carro: "Carro", viagem: "Viagem", estudo: "Estudo", casamento: "Casamento", celular: "Celular", notebook: "Notebook", moveis: "Móveis", festa: "Festa", praia: "Praia", bicicleta: "Bicicleta" };
+const ICONE_PLANO_LEGADO = {
+  "\u{1F3AF}": "alvo", "\u{1F3E0}": "casa", "\u{1F697}": "carro", "\u2708": "viagem",
+  "\u{1F393}": "estudo", "\u{1F48D}": "casamento", "\u{1F4F1}": "celular", "\u{1F4BB}": "notebook",
+  "\u{1F6CB}": "moveis", "\u{1F389}": "festa", "\u{1F3D6}": "praia", "\u{1F6B2}": "bicicleta",
+};
+function slugIconePlano(valor) {
+  if (valor && ICONES_PLANO[valor]) return valor;
+  const limpo = String(valor || "").replace(/\uFE0F/g, "");
+  return ICONE_PLANO_LEGADO[limpo] || "alvo";
+}
+function iconePlano(valor) {
+  return `<span class="ico">${ICONES_PLANO[slugIconePlano(valor)]}</span>`;
+}
 
 const STATE = {
   lancamentos: [],
@@ -711,6 +744,7 @@ function filtrarPorTipoConta(lista) {
 }
 
 function filtrarNaoRevisadas(lista) {
+  if (STATE.filtroMovRevisado === "jev") return lista.filter((m) => m.categorizadoPor === "jev");
   if (STATE.filtroMovRevisado !== "nao") return lista;
   return lista.filter((m) => m.origem === "Open Finance" && m.revisado !== true);
 }
@@ -927,6 +961,7 @@ function renderMovimentacoes() {
         : "";
       const sublabels = [
         usaDescricaoComoTitulo ? `${m.nomeLancamento}${aRevisar ? " (a revisar)" : ""}` : "",
+        m.categorizadoPor === "jev" ? "pelo Jev" : "",
         m.descricaoCompra,
         rotuloParcela,
         usaDescricaoComoTitulo ? "" : m.descricaoOrigem,
@@ -1504,14 +1539,19 @@ document.getElementById("btn-excluir-compra").addEventListener("click", async ()
  */
 
 // Chama o proxy (Code.gs) com uma ação e devolve a resposta já validada.
-async function chamarProxyPluggy(body) {
+// "tempoMs" (opcional) desiste da chamada depois desse tempo — usado no Jev,
+// que não pode segurar a sincronização se a TypeSafe estiver lenta.
+async function chamarProxyPluggy(body, tempoMs) {
   if (!PLUGGY_PROXY_URL || PLUGGY_PROXY_URL.startsWith("COLE_AQUI")) {
     throw new Error("Configure PLUGGY_PROXY_URL em firebase-init.js primeiro (veja o README).");
   }
+  const controle = tempoMs ? new AbortController() : null;
+  const timer = controle ? setTimeout(() => controle.abort(), tempoMs) : null;
   const resp = await fetch(PLUGGY_PROXY_URL, {
     method: "POST",
-    body: JSON.stringify(body)
-  }).then((r) => r.json());
+    body: JSON.stringify(body),
+    signal: controle ? controle.signal : undefined
+  }).then((r) => r.json()).finally(() => { if (timer) clearTimeout(timer); });
   if (!resp || resp.ok === false) {
     throw new Error((resp && resp.erro) || "Erro na integração bancária.");
   }
@@ -1612,6 +1652,65 @@ async function garantirLancamentoImportado(tipo) {
 // Busca contas + transações (últimos 90 dias) de uma conexão, ignora o que
 // já foi importado antes (dedupe por pluggyTransactionId) e grava o resto
 // em lote como movimentações normais.
+
+// A Pluggy manda um campo "type" (DEBIT/CREDIT) que é o sinal confiável de
+// verdade — pro CARTÃO, o sinal do valor vem invertido em relação à conta
+// bancária (uma compra chega com valor positivo, um pagamento/estorno chega
+// negativo), então usar só o sinal do valor classifica compra como Entrada
+// e pagamento como Saída, errado. Guarda o sinal do valor como reserva só
+// pro caso raro de vir sem o campo "type".
+function tipoTransacaoPluggy(t) {
+  const valor = Number(t.amount) || 0;
+  return t.type ? (t.type === "CREDIT" ? "Entrada" : "Saida") : (valor < 0 ? "Saida" : "Entrada");
+}
+
+// Jev (TypeSafe), segunda tentativa depois das regras aprendidas: pras
+// transações novas que nenhuma regra pega, pergunta ao Jev qual lançamento
+// é (opções = lançamentos do mesmo tipo já usados, contexto = descrição,
+// valor e as suas classificações anteriores da mesma descrição). Devolve
+// Map pluggyTransactionId -> {aplicar, sugestao} (ver decidirJev em
+// jev.js). Qualquer falha (Code.gs antigo sem a ação, chave não
+// configurada, TypeSafe fora do ar, demora) só marca "indisponivel": a
+// sincronização segue exatamente como era antes do Jev.
+const JEV_LOTE = 25;
+const JEV_TEMPO_MS = 30000;
+async function classificarComJev(novas) {
+  const resultados = new Map();
+  const mapaLanc = mapaLancamentos();
+  const opcoesPorTipo = {};
+  const itens = [];
+  for (const t of novas) {
+    const valor = Number(t.amount) || 0;
+    const chave = chaveCategorizador(t);
+    if (chave && encontrarRegraAplicavel(chave, valor)) continue;
+    const tipo = tipoTransacaoPluggy(t);
+    if (!opcoesPorTipo[tipo]) opcoesPorTipo[tipo] = opcoesParaJev(STATE.lancamentos, tipo, STATE.movimentacoes);
+    const opcoes = opcoesPorTipo[tipo];
+    if (!opcoes.length) continue;
+    const historico = historicoDaChave(STATE.movimentacoes, chave, mapaLanc);
+    const instante = t.date ? new Date(t.date) : null;
+    const pedido = montarPedidoJev({
+      descricao: t.description || t.descriptionRaw || "", valor, tipo, contaTipo: t._contaTipo || "banco",
+      data: instante ? formatarDataISO(instante) : "",
+      hora: instante ? `${String(instante.getHours()).padStart(2, "0")}:${String(instante.getMinutes()).padStart(2, "0")}` : "",
+      estabelecimento: t.merchant ? (t.merchant.businessName || t.merchant.name || "") : "",
+      categoriaBanco: t.category || ""
+    }, opcoes, historico);
+    itens.push({ id: t.id, historico, ids: opcoes.map((o) => o.id), pedido });
+  }
+  try {
+    for (let i = 0; i < itens.length; i += JEV_LOTE) {
+      const lote = itens.slice(i, i + JEV_LOTE);
+      const resp = await chamarProxyPluggy({ action: "classificarJev", pedidos: lote.map((x) => x.pedido) }, JEV_TEMPO_MS);
+      const respostas = resp.respostas || [];
+      lote.forEach((x, k) => resultados.set(x.id, decidirJev(lerRespostaJev(respostas[k], x.ids), x.historico)));
+    }
+    return { resultados, indisponivel: false };
+  } catch (err) {
+    console.warn("Jev indisponível, seguindo sem ele:", err);
+    return { resultados, indisponivel: true };
+  }
+}
 // Chave usada pra "lembrar" como uma transação foi categorizada da última
 // vez — prioriza o CNPJ do estabelecimento (mais confiável, quando a
 // Pluggy manda) e cai pra descrição normalizada quando não tem CNPJ (ex:
@@ -1757,7 +1856,9 @@ function encontrarPrevisaoParaConciliar(grupoParcelamento, parcelaAtual, pendent
 // manual de cartão, que já cria todas de uma vez). Cada previsão vira uma
 // movimentação PENDENTE normal; quando a parcela real chegar num sync
 // futuro, encontrarPrevisaoParaConciliar() casa com ela em vez de duplicar.
-function gerarPrevisoesFuturas(batch, t, meta, grupoParcelamento, lancamentoId, conexaoId, conexao, contaTipo, jaExistentesOuCriadas, dataVencimentoBase) {
+// "marcaJev" (opcional): quando a parcela que chegou foi categorizada pelo
+// Jev, as futuras herdam a marca, pra aparecerem no filtro "pelo Jev".
+function gerarPrevisoesFuturas(batch, t, meta, grupoParcelamento, lancamentoId, conexaoId, conexao, contaTipo, jaExistentesOuCriadas, dataVencimentoBase, marcaJev) {
   const valorParcela = Math.abs(arredondar2(Number(t.amount) || 0));
   const base = baseDescricaoParcela(t.description || t.descriptionRaw);
   // Soma os meses a partir da data de VENCIMENTO desta parcela (não da
@@ -1777,7 +1878,7 @@ function gerarPrevisoesFuturas(batch, t, meta, grupoParcelamento, lancamentoId, 
       pluggyTransactionId: null, conexaoId, instituicao: conexao.instituicao || "Banco", contaTipo,
       revisado: true, previsao: true, descricaoOrigem: `${base} ${n}/${meta.totalInstallments}`,
       chaveCategorizador: null, grupoParcelamento, parcelaAtual: n, parcelaTotal: meta.totalInstallments,
-      valorTotalCompra: meta.totalAmount != null ? Number(meta.totalAmount) : null, createdAt: serverTimestamp()
+      valorTotalCompra: meta.totalAmount != null ? Number(meta.totalAmount) : null, ...(marcaJev || {}), createdAt: serverTimestamp()
     });
   }
 }
@@ -2065,20 +2166,19 @@ async function sincronizarConexao(conexaoId) {
       }
     });
 
+    // Jev antes do lote (o forEach abaixo é síncrono): só pras novas que
+    // nenhuma regra pega. Falhou, segue sem ele.
+    const { resultados: jevPorTransacao, indisponivel: jevIndisponivel } = await classificarComJev(novas);
+
     let qtdAutoCategorizadas = 0;
     let qtdConciliadas = 0;
     let qtdPrevisoesGeradas = 0;
+    let qtdJev = 0;
+    let qtdSugestoesJev = 0;
     const batch = writeBatch(db);
     novas.forEach((t) => {
       const valor = Number(t.amount) || 0;
-      // A Pluggy manda um campo "type" (DEBIT/CREDIT) que é o sinal
-      // confiável de verdade — pro CARTÃO, o sinal do valor vem invertido
-      // em relação à conta bancária (uma compra chega com valor positivo,
-      // um pagamento/estorno chega negativo), então usar só o sinal do
-      // valor classifica compra como Entrada e pagamento como Saída,
-      // errado. Guarda o sinal do valor como reserva só pro caso raro de
-      // vir sem o campo "type".
-      const tipo = t.type ? (t.type === "CREDIT" ? "Entrada" : "Saida") : (valor < 0 ? "Saida" : "Entrada");
+      const tipo = tipoTransacaoPluggy(t);
       const chave = chaveCategorizador(t);
       const regraAplicavel = chave ? encontrarRegraAplicavel(chave, valor) : null;
       const lancamentoIdRegra = regraAplicavel ? regraAplicavel.lancamentoId : null;
@@ -2134,15 +2234,26 @@ async function sincronizarConexao(conexaoId) {
       // Se veio de uma previsão, mantém o lançamento que ela já tinha
       // (herdado da parcela anterior da mesma compra) — senão usa a regra
       // ou cai no genérico de sempre.
+      // Jev só vale quando nem previsão nem regra resolveram. Escolha
+      // aplicada (acima do limiar) entra como revisada; abaixo, fica a
+      // revisar e guarda a sugestão pro modal. Nunca concilia com pendente
+      // nem cria regra: um palpite errado não pode sobrescrever o que você
+      // lançou à mão, e regra só nasce da sua correção.
+      const jev = (!previsaoCorrespondente && !lancamentoIdRegra) ? jevPorTransacao.get(t.id) : null;
+      const jevAplicado = jev && jev.aplicar ? jev.sugestao : null;
+      const jevSugestao = jev && !jev.aplicar ? jev.sugestao : null;
+      if (jevAplicado) qtdJev++;
+      if (jevSugestao) qtdSugestoesJev++;
+
       const lancamentoId = (previsaoCorrespondente && previsaoCorrespondente.lancamentoId)
-        || lancamentoIdRegra || (tipo === "Saida" ? lancSaidaId : lancEntradaId);
+        || lancamentoIdRegra || (jevAplicado && jevAplicado.lancamentoId) || (tipo === "Saida" ? lancSaidaId : lancEntradaId);
 
       // "Revisado" só quando já sabemos com confiança do que se trata: veio
       // de uma previsão (herda a categorização já feita na parcela
       // anterior), casou por regra aprendida, ou conciliou com algo que
       // você mesmo já tinha categorizado na mão. Caindo no genérico (sem
       // nenhum desses três), continua "A REVISAR" como sempre foi.
-      const jaCategorizadaComConfianca = !!(previsaoCorrespondente || lancamentoIdRegra || pendente);
+      const jaCategorizadaComConfianca = !!(previsaoCorrespondente || lancamentoIdRegra || pendente || jevAplicado);
 
       // "Pago" significa coisas diferentes pra conta bancária e pra cartão:
       // numa conta, a transação já ter acontecido no extrato JÁ é o
@@ -2158,7 +2269,9 @@ async function sincronizarConexao(conexaoId) {
         contaTipo: t._contaTipo || "banco", revisado: jaCategorizadaComConfianca, previsao: false,
         descricaoOrigem: t.description || t.descriptionRaw || "", dataTransacaoReal: dataTransacao,
         horaTransacaoReal: horaTransacao,
-        chaveCategorizador: chave, grupoParcelamento, ...dadosParcela
+        chaveCategorizador: chave, grupoParcelamento, ...dadosParcela,
+        ...(jevAplicado ? { categorizadoPor: "jev", jevProbabilidade: jevAplicado.probabilidade } : {}),
+        ...(jevSugestao ? { sugestaoJev: jevSugestao } : {})
       };
 
       if (pendente) {
@@ -2183,7 +2296,8 @@ async function sincronizarConexao(conexaoId) {
       // certo da fatura.
       if (ehParcelaDeCartao && meta.totalInstallments > meta.installmentNumber) {
         qtdPrevisoesGeradas += meta.totalInstallments - meta.installmentNumber;
-        gerarPrevisoesFuturas(batch, t, meta, grupoParcelamento, lancamentoId, conexaoId, conexao, t._contaTipo || "cartao", marcadoresParcelaExistentes, dataParaMovimentacao);
+        const marcaJev = jevAplicado ? { categorizadoPor: "jev", jevProbabilidade: jevAplicado.probabilidade } : null;
+        gerarPrevisoesFuturas(batch, t, meta, grupoParcelamento, lancamentoId, conexaoId, conexao, t._contaTipo || "cartao", marcadoresParcelaExistentes, dataParaMovimentacao, marcaJev);
       }
     });
     batch.update(doc(db, "conexoesBancarias", conexaoId), { ultimaSincronizacao: serverTimestamp(), status: "conectado" });
@@ -2198,6 +2312,9 @@ async function sincronizarConexao(conexaoId) {
     const partesResumo = [];
     if (qtdConciliadas) partesResumo.push(`${qtdConciliadas} conciliada(s) com lançamento(s) pendente(s)`);
     if (qtdAutoCategorizadas - qtdConciliadas > 0) partesResumo.push(`${qtdAutoCategorizadas - qtdConciliadas} categorizada(s) automaticamente por regra`);
+    if (qtdJev) partesResumo.push(`${qtdJev} categorizada(s) pelo Jev`);
+    if (qtdSugestoesJev) partesResumo.push(`${qtdSugestoesJev} com sugestão do Jev pra conferir`);
+    if (jevIndisponivel) partesResumo.push("Jev indisponível, ficou sem ele");
     if (qtdPrevisoesGeradas) partesResumo.push(`${qtdPrevisoesGeradas} parcela(s) futura(s) prevista(s)`);
     if (qtdFifoAjustadas) partesResumo.push(`${qtdFifoAjustadas} situação(ões) de pagamento do cartão ajustada(s) automaticamente`);
     const sufixo = partesResumo.length ? ` (${partesResumo.join(", ")})` : "";
@@ -2868,6 +2985,12 @@ function textoInfoMovimentacao(mov) {
   if (mov.descricaoOrigem) partes.push(`descrição${mov.previsao === true ? " estimada" : " original"}: "${mov.descricaoOrigem}"`);
   if (mov.parcelaAtual) partes.push(`parcela ${mov.parcelaAtual}${mov.parcelaTotal ? "/" + mov.parcelaTotal : ""}`);
   if (mov.dataTransacaoReal && mov.dataTransacaoReal !== mov.data) partes.push(`comprado em ${dataBR(mov.dataTransacaoReal)}, data aqui é o vencimento da fatura`);
+  const nomeLancJev = (id) => ((STATE.lancamentos.find((l) => l.id === id) || {}).nome || "(excluído)");
+  if (mov.categorizadoPor === "jev") {
+    partes.push(`categorizada pelo Jev (${Math.round((Number(mov.jevProbabilidade) || 0) * 100)}% de certeza) — se estiver errado, edite e escolha o certo (aí vira regra)`);
+  } else if (mov.revisado !== true && mov.sugestaoJev && mov.sugestaoJev.lancamentoId) {
+    partes.push(`sugestão do Jev: ${nomeLancJev(mov.sugestaoJev.lancamentoId)} (${Math.round((Number(mov.sugestaoJev.probabilidade) || 0) * 100)}%), já marcada ao editar`);
+  }
   if (mov.previsao === true) {
     partes.push("quando essa parcela realmente cair no banco, o sistema atualiza esta linha sozinho — não precisa apagar.");
   } else {
@@ -2889,7 +3012,10 @@ function abrirModalMovimentacao(id) {
   const mapaLanc = mapaLancamentos();
 
   document.getElementById("edit-mov-id").value = mov.id;
-  definirComboLancamento("edit-mov-lancamento", mov.lancamentoId);
+  // Ainda a revisar com sugestão do Jev: a edição já abre com ela marcada —
+  // salvar confirma (e ensina a regra, como qualquer categorização sua).
+  const sugestaoJevValida = mov.revisado !== true && mov.sugestaoJev && mapaLanc[mov.sugestaoJev.lancamentoId];
+  definirComboLancamento("edit-mov-lancamento", sugestaoJevValida ? mov.sugestaoJev.lancamentoId : mov.lancamentoId);
   document.getElementById("edit-mov-data").value = mov.data;
   document.getElementById("edit-mov-valor").value = mov.valor;
   document.getElementById("edit-mov-pago").value = mov.pago ? "true" : "false";
@@ -2971,6 +3097,13 @@ document.getElementById("btn-salvar-edicao-mov").addEventListener("click", async
   // do Open Finance — é o gesto de "olhei e disse do que se trata".
   if (atual.origem === "Open Finance" && atual.revisado !== true) {
     dadosAtualizar.revisado = true;
+  }
+  // Sugestão do Jev já foi vista (aceita ou trocada), e uma escolha do Jev
+  // que você corrigiu deixa de ser "pelo Jev".
+  if (atual.sugestaoJev) dadosAtualizar.sugestaoJev = null;
+  if (atual.categorizadoPor === "jev" && atual.lancamentoId !== lancamentoId) {
+    dadosAtualizar.categorizadoPor = null;
+    dadosAtualizar.jevProbabilidade = null;
   }
 
   // Escrita otimista (crença #11): fecha o modal e avisa sucesso NA HORA —
@@ -3352,7 +3485,7 @@ function renderPlanos() {
     return (
       `<div class="plano-card">` +
       `<div class="plano-header">` +
-      `<div class="plano-icone">${esc(p.icone || "🎯")}</div>` +
+      `<div class="plano-icone">${iconePlano(p.icone)}</div>` +
       `<div class="plano-titulo"><h3>${esc(p.nome)}</h3>` +
       `<span class="stamp ${info.concluido ? "pago" : "andamento"}">${info.concluido ? "CONCLUÍDO" : "EM ANDAMENTO"}</span></div>` +
       `<button class="btn-small" data-editar-plano="${p.id}">Editar</button>` +
@@ -3446,21 +3579,36 @@ function abrirModalPlano(id) {
     const p = STATE.planos.find((x) => x.id === id);
     if (!p) return mostrarToast("Plano não encontrado.", true);
     document.getElementById("plano-id").value = p.id;
-    document.getElementById("plano-icone").value = p.icone || "🎯";
+    document.getElementById("plano-icone").value = slugIconePlano(p.icone);
     document.getElementById("plano-nome").value = p.nome;
     document.getElementById("plano-descricao").value = p.descricao || "";
     document.getElementById("plano-valor-alvo").value = p.valorAlvo;
     document.getElementById("plano-aporte-mensal").value = p.aportePlanejadoMensal || "";
   } else {
     document.getElementById("plano-id").value = "";
-    document.getElementById("plano-icone").value = "🎯";
+    document.getElementById("plano-icone").value = "alvo";
     document.getElementById("plano-nome").value = "";
     document.getElementById("plano-descricao").value = "";
     document.getElementById("plano-valor-alvo").value = "";
     document.getElementById("plano-aporte-mensal").value = "";
   }
+  renderGradeIconesPlano();
   document.getElementById("modal-plano").classList.add("active");
 }
+
+function renderGradeIconesPlano() {
+  const atual = document.getElementById("plano-icone").value;
+  document.getElementById("plano-icone-grade").innerHTML = Object.keys(ICONES_PLANO).map((k) => (
+    `<button type="button" class="icone-opcao" data-icone-plano="${k}" title="${NOMES_ICONES_PLANO[k]}" aria-label="${NOMES_ICONES_PLANO[k]}" aria-pressed="${k === atual}">${iconePlano(k)}</button>`
+  )).join("");
+}
+
+document.getElementById("plano-icone-grade").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-icone-plano]");
+  if (!b) return;
+  document.getElementById("plano-icone").value = b.dataset.iconePlano;
+  renderGradeIconesPlano();
+});
 function fecharModalPlano() {
   document.getElementById("modal-plano").classList.remove("active");
 }
@@ -3512,7 +3660,7 @@ function abrirModalAporte(planoId) {
   const p = STATE.planos.find((x) => x.id === planoId);
   if (!p) return mostrarToast("Plano não encontrado.", true);
   document.getElementById("aporte-plano-id").value = planoId;
-  document.getElementById("aporte-plano-nome").textContent = `${p.icone || "🎯"} ${p.nome}`;
+  document.getElementById("aporte-plano-nome").innerHTML = `${iconePlano(p.icone)}${esc(p.nome)}`;
   document.getElementById("aporte-tipo").value = "Aporte";
   document.getElementById("aporte-valor").value = "";
   document.getElementById("aporte-data").valueAsDate = new Date();

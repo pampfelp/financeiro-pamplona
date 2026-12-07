@@ -17,6 +17,14 @@
  * adicionada, nenhuma ação que inicie pagamento, transferência, PIX ou
  * qualquer outra escrita que mexa em dinheiro de verdade.
  *
+ * JEV (2026-12-07): a ação classificarJev repassa à TypeSafe (api.typesafe.ai)
+ * os pedidos de categorização que o app.js monta (jev.js), com a chave na
+ * Script Property TYPESAFE_API_KEY. Também não mexe em dinheiro nem grava
+ * nada. Como a URL deste proxy é pública (firebase-init.js), a ação aceita só
+ * o formato de pedido do app (modelo fixo, uma pergunta "lancamento" do tipo
+ * choice, tamanho e quantidade limitados), pra não virar proxy aberto de IA.
+ * A descrição da transação (que pode ter nome de pessoa) vai para a TypeSafe.
+ *
  * WEBHOOK: existe um recebedor mínimo (acaoWebhook_) só pra satisfazer a
  * exigência da Pluggy de ter um endpoint registrado pra liberar acesso de
  * produção (bancos reais). Ele só confirma o recebimento rapidinho — não
@@ -36,6 +44,8 @@
  *    Properties > "Add script property" > adicione duas:
  *      PLUGGY_CLIENT_ID     = (Client ID copiado do console.pluggy.ai)
  *      PLUGGY_CLIENT_SECRET = (Client Secret copiado do console.pluggy.ai)
+ *    e, para o Jev (opcional; sem ela a sincronização segue sem o Jev):
+ *      TYPESAFE_API_KEY     = (chave da TypeSafe, a mesma de ChavesAPI\Jev.txt)
  *    NUNCA escreva esses valores direto neste arquivo.
  * 5. Menu Implantar > Nova implantação > tipo "Aplicativo da Web".
  *    - Executar como: Eu (seu e-mail)
@@ -65,6 +75,7 @@ function rotear_(body) {
       case "connectToken": return acaoConnectToken_();
       case "listAccounts": return acaoListAccounts_(body.itemId);
       case "listTransactions": return acaoListTransactions_(body.accountId, body.from, body.to);
+      case "classificarJev": return acaoClassificarJev_(body.pedidos);
       default: return { ok: false, erro: "Ação desconhecida: " + body.action };
     }
   } catch (err) {
@@ -153,6 +164,51 @@ function acaoListTransactions_(accountId, from, to) {
   } while (after);
 
   return { ok: true, transactions: todas };
+}
+
+// ══════════════ JEV (TypeSafe) ══════════════
+
+var JEV_MAX_PEDIDOS = 25;
+var JEV_MAX_CARACTERES = 20000;
+var JEV_MAX_OPCOES = 255;
+
+// Recebe { pedidos: [{ state, questions: { lancamento: { type: "choice", ... } } }] }
+// e devolve { ok, respostas: [respostaDaApi | null] } na mesma ordem. Um
+// pedido fora do formato recusa a chamada inteira (o app nunca manda assim).
+function acaoClassificarJev_(pedidos) {
+  var chave = PropertiesService.getScriptProperties().getProperty("TYPESAFE_API_KEY");
+  if (!chave) return { ok: false, erro: "Jev não configurado (TYPESAFE_API_KEY nas Script Properties)." };
+  if (!Array.isArray(pedidos) || !pedidos.length || pedidos.length > JEV_MAX_PEDIDOS) {
+    return { ok: false, erro: "Pedidos do Jev inválidos." };
+  }
+  var requisicoes = [];
+  for (var i = 0; i < pedidos.length; i++) {
+    var p = pedidos[i];
+    if (!p || typeof p.state !== "object" || !p.questions || typeof p.questions !== "object") {
+      return { ok: false, erro: "Pedido do Jev inválido." };
+    }
+    var nomes = Object.keys(p.questions);
+    var q = p.questions.lancamento;
+    if (nomes.length !== 1 || !q || q.type !== "choice" || !q.criteria || typeof q.criteria !== "object"
+      || Object.keys(q.criteria).length > JEV_MAX_OPCOES) {
+      return { ok: false, erro: "Pedido do Jev inválido." };
+    }
+    var texto = JSON.stringify({ model: "jev-latest", state: p.state, questions: p.questions });
+    if (texto.length > JEV_MAX_CARACTERES) return { ok: false, erro: "Pedido do Jev grande demais." };
+    requisicoes.push({
+      url: "https://api.typesafe.ai/v1/systemone",
+      method: "post",
+      contentType: "application/json",
+      headers: { Authorization: "Bearer " + chave },
+      payload: texto,
+      muteHttpExceptions: true
+    });
+  }
+  var respostas = UrlFetchApp.fetchAll(requisicoes).map(function (r) {
+    if (r.getResponseCode() !== 200) return null;
+    try { return JSON.parse(r.getContentText()); } catch (err) { return null; }
+  });
+  return { ok: true, respostas: respostas };
 }
 
 // Apps Script não tem a API URL/URLSearchParams do navegador — extrai o
