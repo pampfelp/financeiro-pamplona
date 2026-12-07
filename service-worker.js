@@ -2,15 +2,15 @@
 // index.html) toda vez que app.js/style.css mudarem de verdade — os dois
 // precisam subir juntos, senão o service worker guarda uma versão e o
 // index.html pede outra.
-const CACHE_NAME = "finpamplona-v6";
+const CACHE_NAME = "finpamplona-v7";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261207b",
-  "./app.js?v=20261207b",
-  "./firebase-init.js?v=20261207b",
-  "./shared.js?v=20261207b",
-  "./jev.js?v=20261207b",
+  "./style.css?v=20261207c",
+  "./app.js?v=20261207c",
+  "./firebase-init.js?v=20261207c",
+  "./shared.js?v=20261207c",
+  "./jev.js?v=20261207c",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

@@ -10,9 +10,9 @@
 // Script Properties e repassa as chamadas pra API da Pluggy. Veja
 // PLUGGY_PROXY_URL em firebase-init.js e a seção "CONEXÕES BANCÁRIAS" abaixo.
 
-import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207b";
-import { esc } from "./shared.js?v=20261207b";
-import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207b";
+import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207c";
+import { esc } from "./shared.js?v=20261207c";
+import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207c";
 import {
   collection, addDoc, updateDoc, deleteDoc, setDoc, doc, increment,
   onSnapshot, query, orderBy, where, getDocs, serverTimestamp, writeBatch
@@ -2726,7 +2726,7 @@ function renderTransacoesDash(lista) {
   body.innerHTML = pagina.length
     ? pagina.map((m) => (
         `<tr class="linha-clicavel" data-abrir-mov-dash="${m.id}"><td>${dataBR(m.data)}${m.horaTransacaoReal ? `<span class="sublabel">${esc(m.horaTransacaoReal)}</span>` : ""}</td>` +
-        `<td>${esc(m.tituloLista)}${m.origem === "Open Finance" && m.revisado !== true ? ' <span class="stamp revisar">A REVISAR</span>' : ""}${m.categorizadoPor === "jev" ? '<span class="sublabel">pelo Jev</span>' : ""}</td>` +
+        `<td>${esc(m.tituloLista)}${m.origem === "Open Finance" && m.revisado !== true ? ' <span class="stamp revisar">A REVISAR</span>' : ""}${m.descricaoOrigem && m.descricaoOrigem !== m.tituloLista ? `<span class="sublabel">${esc(m.descricaoOrigem)}</span>` : ""}${m.categorizadoPor === "jev" ? '<span class="sublabel">pelo Jev</span>' : ""}</td>` +
         `<td>${esc(m.instituicao || "—")}</td>` +
         `<td><span class="badge-tipo ${m.tipo}">${rotuloTipo(m.tipo)}</span></td>` +
         `<td>${esc(m.categoria)}</td><td class="num">${moeda(m.valor)}</td>` +
