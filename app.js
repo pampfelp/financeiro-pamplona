@@ -10,9 +10,9 @@
 // Script Properties e repassa as chamadas pra API da Pluggy. Veja
 // PLUGGY_PROXY_URL em firebase-init.js e a seção "CONEXÕES BANCÁRIAS" abaixo.
 
-import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207c";
-import { esc } from "./shared.js?v=20261207c";
-import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207c";
+import { db, PLUGGY_PROXY_URL } from "./firebase-init.js?v=20261207d";
+import { esc } from "./shared.js?v=20261207d";
+import { opcoesParaJev, historicoDaChave, montarPedidoJev, lerRespostaJev, decidirJev } from "./jev.js?v=20261207d";
 import {
   collection, addDoc, updateDoc, deleteDoc, setDoc, doc, increment,
   onSnapshot, query, orderBy, where, getDocs, serverTimestamp, writeBatch
@@ -2899,6 +2899,8 @@ function abrirModalEdicaoLancamento(id) {
   document.getElementById("edit-lanc-nome").value = lanc.nome;
   document.getElementById("edit-lanc-tipo").value = lanc.tipo;
   document.getElementById("edit-lanc-categoria").value = lanc.categoria;
+  document.getElementById("excluir-lanc-area").classList.add("hidden");
+  document.getElementById("btn-excluir-lanc").textContent = "Excluir";
   document.getElementById("modal-editar").classList.add("active");
 }
 function fecharModalEdicaoLancamento() {
@@ -2944,6 +2946,98 @@ document.getElementById("btn-salvar-edicao-lanc").addEventListener("click", asyn
     fecharModalEdicaoLancamento();
   } catch (err) {
     mostrarToast("Não foi possível salvar: " + err.message, true);
+  }
+});
+
+// Excluir lançamento. Sem uso: confirma e apaga. Em uso: o primeiro clique
+// mostra onde ele é usado e pede o lançamento que vai receber tudo
+// (movimentações, sugestões do Jev, recorrentes, compras parceladas e regras
+// do banco); o segundo clique move e apaga. Assim nada fica "(excluído)".
+// "Importado do banco" não pode ser excluído: a sincronização depende dele.
+function usosDoLancamento(id) {
+  return {
+    movimentacoes: STATE.movimentacoes.filter((m) => m.lancamentoId === id),
+    sugestoes: STATE.movimentacoes.filter((m) => m.sugestaoJev && m.sugestaoJev.lancamentoId === id),
+    recorrentes: STATE.recorrentes.filter((r) => r.lancamentoId === id),
+    compras: STATE.comprasParceladas.filter((c) => c.lancamentoId === id),
+    regras: STATE.regrasCategorizacaoOF.filter((r) => r.lancamentoId === id)
+  };
+}
+function descreverUsos(u) {
+  const partes = [];
+  if (u.movimentacoes.length) partes.push(`${u.movimentacoes.length} movimentação(ões)`);
+  if (u.recorrentes.length) partes.push(`${u.recorrentes.length} custo(s) recorrente(s)`);
+  if (u.compras.length) partes.push(`${u.compras.length} compra(s) parcelada(s)`);
+  if (u.regras.length) partes.push(`${u.regras.length} regra(s) do banco`);
+  if (u.sugestoes.length) partes.push(`${u.sugestoes.length} sugestão(ões) do Jev`);
+  return partes.join(", ");
+}
+
+document.getElementById("btn-excluir-lanc").addEventListener("click", async () => {
+  const id = document.getElementById("edit-lanc-id").value;
+  const atual = STATE.lancamentos.find((l) => l.id === id);
+  if (!atual) return mostrarToast("Lançamento não encontrado.", true);
+  if (atual.nome === "Importado do banco") {
+    return mostrarToast("Este lançamento é usado pela sincronização do banco e não pode ser excluído.", true);
+  }
+  const usos = usosDoLancamento(id);
+  const resumoUsos = descreverUsos(usos);
+  const area = document.getElementById("excluir-lanc-area");
+  const selDestino = document.getElementById("excluir-lanc-destino");
+
+  if (resumoUsos && area.classList.contains("hidden")) {
+    const outros = STATE.lancamentos
+      .filter((l) => l.id !== id && l.nome !== "Importado do banco")
+      .sort((a, b) => (a.tipo === atual.tipo ? 0 : 1) - (b.tipo === atual.tipo ? 0 : 1) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+    selDestino.innerHTML = '<option value="">— Escolha o lançamento —</option>' + outros.map((l) =>
+      `<option value="${l.id}">${esc(l.nome)} (${esc(rotuloTipo(l.tipo))} — ${esc(l.categoria || "")})</option>`).join("");
+    document.getElementById("excluir-lanc-uso").textContent =
+      `"${atual.nome}" está em uso em ${resumoUsos}. Escolha para qual lançamento passar tudo antes de excluir.`;
+    area.classList.remove("hidden");
+    document.getElementById("btn-excluir-lanc").textContent = "Mover e excluir";
+    return;
+  }
+
+  const destinoId = resumoUsos ? selDestino.value : "";
+  const destino = destinoId ? STATE.lancamentos.find((l) => l.id === destinoId) : null;
+  if (resumoUsos && !destino) return mostrarToast("Escolha para qual lançamento passar tudo.", true);
+  const pergunta = destino
+    ? `Passar ${resumoUsos} de "${atual.nome}" para "${destino.nome}" e excluir "${atual.nome}"? Isso fica registrado no Histórico de Alterações.`
+    : `Excluir o lançamento "${atual.nome}"? Ele não está em uso. Isso fica registrado no Histórico de Alterações.`;
+  if (!(await confirmar(pergunta, { textoConfirmar: destino ? "Mover e excluir" : "Excluir" }))) return;
+
+  try {
+    if (destino) {
+      const escritas = [
+        ...usos.movimentacoes.map((m) => ["movimentacoes", m.id, { lancamentoId: destinoId }]),
+        ...usos.sugestoes.filter((m) => m.lancamentoId !== id).map((m) => ["movimentacoes", m.id, { sugestaoJev: { ...m.sugestaoJev, lancamentoId: destinoId } }]),
+        ...usos.recorrentes.map((r) => ["recorrentes", r.id, { lancamentoId: destinoId }]),
+        ...usos.compras.map((c) => ["comprasParceladas", c.id, { lancamentoId: destinoId }]),
+        ...usos.regras.map((r) => ["regrasCategorizacaoOF", r.id, { lancamentoId: destinoId }])
+      ];
+      // Movimentação que tinha este lançamento E sugestão apontando pra ele:
+      // a sugestão também passa pro destino.
+      usos.sugestoes.filter((m) => m.lancamentoId === id).forEach((m) => {
+        const e = escritas.find((x) => x[0] === "movimentacoes" && x[1] === m.id);
+        e[2].sugestaoJev = { ...m.sugestaoJev, lancamentoId: destinoId };
+      });
+      for (let i = 0; i < escritas.length; i += 400) {
+        const batch = writeBatch(db);
+        escritas.slice(i, i + 400).forEach(([col, docId, dados]) => batch.update(doc(db, col, docId), dados));
+        await batch.commit();
+      }
+    }
+    await addDoc(collection(db, "historico"), {
+      lancamentoId: id, nomeLancamento: atual.nome, campo: "Lançamento",
+      valorAnterior: `${atual.nome} (${rotuloTipo(atual.tipo)} — ${atual.categoria || ""})`,
+      valorNovo: destino ? `(excluído; ${resumoUsos} passaram para "${destino.nome}")` : "(excluído)",
+      tipoAlteracao: "Exclusão", dataHora: serverTimestamp()
+    });
+    await deleteDoc(doc(db, "lancamentos", id));
+    mostrarToast(destino ? `"${atual.nome}" excluído; tudo passou para "${destino.nome}".` : `"${atual.nome}" excluído.`);
+    fecharModalEdicaoLancamento();
+  } catch (err) {
+    mostrarToast("Não foi possível excluir: " + err.message, true);
   }
 });
 
